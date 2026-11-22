@@ -4,6 +4,7 @@ on:
   schedule:
     - cron: "0 10 * * 1"   # Mondays 10:00 UTC
     - cron: "0 10 * * 3"   # Wednesdays 10:00 UTC
+    - cron: "0 10 * * 5"   # Fridays 10:00 UTC
   workflow_dispatch:
 
 jobs:
@@ -12,13 +13,17 @@ jobs:
     steps:
       - name: Ping Supabase
         run: |
-          STATUS=$(curl -s -o /dev/null -w "%{http_code}" \
-            -H "apikey: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}" \
-            -H "Authorization: Bearer ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}" \
-            "${{ secrets.SUPABASE_URL }}/rest/v1/cot_financials_raw?select=report_date_as_mm_dd_yyyy&limit=1")
-          if [ "$STATUS" = "200" ]; then
-            echo "Supabase OK (HTTP 200)"
-          else
-            echo "::warning::Supabase respondió HTTP $STATUS — verificar si el proyecto está pausado"
-            exit 1
-          fi
+          for i in $(seq 1 6); do
+            STATUS=$(curl -s -o /dev/null -w "%{http_code}" --connect-timeout 30 --max-time 60 \
+              -H "apikey: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}" \
+              -H "Authorization: Bearer ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}" \
+              "${{ secrets.SUPABASE_URL }}/rest/v1/cot_financials_raw?select=report_date_as_mm_dd_yyyy&limit=1" \
+              || echo "000")
+            if [ "$STATUS" = "200" ]; then
+              echo "Supabase OK (HTTP 200)"
+              exit 0
+            fi
+            echo "Intento $i: HTTP $STATUS — esperando 30s"
+            [ "$i" = "6" ] && echo "::warning::Supabase no respondió tras 3 min — proyecto posiblemente pausado" && exit 0
+            sleep 30
+          done

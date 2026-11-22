@@ -43,19 +43,20 @@ jobs:
           mkdir -p xls_current
           unzip -o tff_current.zip -d xls_current
 
-      - name: Wake Supabase (retry up to 3 min)
+      - name: Wake Supabase (retry up to 5 min)
         run: |
-          for i in $(seq 1 6); do
-            STATUS=$(curl -s -o /dev/null -w "%{http_code}" \
+          for i in $(seq 1 10); do
+            STATUS=$(curl -s -o /dev/null -w "%{http_code}" --connect-timeout 30 --max-time 60 \
               -H "apikey: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}" \
               -H "Authorization: Bearer ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}" \
-              "${{ secrets.SUPABASE_URL }}/rest/v1/cot_financials_raw?select=report_date_as_mm_dd_yyyy&limit=1")
+              "${{ secrets.SUPABASE_URL }}/rest/v1/cot_financials_raw?select=report_date_as_mm_dd_yyyy&limit=1" \
+              || echo "000")
             if [ "$STATUS" = "200" ]; then
               echo "Supabase listo (HTTP 200)"
               break
             fi
             echo "Intento $i: HTTP $STATUS — esperando 30s"
-            [ "$i" = "6" ] && echo "::error::Supabase no responde tras 3 min — proyecto posiblemente INACTIVE" && exit 1
+            [ "$i" = "10" ] && echo "::error::Supabase no responde tras 5 min — aborting" && exit 1
             sleep 30
           done
 
@@ -148,7 +149,7 @@ jobs:
             title="Instrumento congelado: $market"
             body="Sin datos nuevos desde **${maxfecha}** (${weeks} semanas sin actualizar, umbral ${tier}: ${threshold} semanas). Tabla: \`${TABLE_NAME}\`."
 
-            number=$(grep -F "$title" open_issues.tsv | cut -f1 || true)
+            number=$(grep -F "$title" open_issues.tsv | cut -f1 | head -n1 || true)
             if [ -n "$number" ]; then
               gh issue comment "$number" --body "$body"
             else
