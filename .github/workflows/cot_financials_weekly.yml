@@ -136,7 +136,7 @@ jobs:
           LABEL="instrumento-congelado"
           gh label create "$LABEL" --color FBCA04 --description "Instrumento sin actualizaciones recientes en su tabla COT" 2>/dev/null || true
 
-          gh issue list --label "$LABEL" --state open --json number,title --jq '.[] | "\(.number)\t\(.title)"' > open_issues.tsv || true
+          gh issue list --label "$LABEL" --state open --limit 1000 --json number,title --jq '.[] | "\(.number)\t\(.title)"' > open_issues.tsv || true
           touch open_issues.tsv
 
           jq -r '.[].market' flagged.json | sed 's/^/Instrumento congelado: /' | sort > flagged_titles.txt

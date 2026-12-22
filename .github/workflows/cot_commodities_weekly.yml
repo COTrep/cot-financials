@@ -136,7 +136,7 @@ jobs:
           LABEL="instrumento-congelado-commodities"
           gh label create "$LABEL" --color 0075CA --description "Commodity sin actualizaciones recientes en cot_weekly_raw" 2>/dev/null || true
 
-          gh issue list --label "$LABEL" --state open --json number,title --jq '.[] | "\(.number)\t\(.title)"' > open_issues.tsv || true
+          gh issue list --label "$LABEL" --state open --limit 1000 --json number,title --jq '.[] | "\(.number)\t\(.title)"' > open_issues.tsv || true
           touch open_issues.tsv
 
           jq -r '.[].market' flagged.json | sed 's/^/Commodity congelado: /' | sort > flagged_titles.txt
