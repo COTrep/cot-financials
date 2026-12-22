@@ -41,6 +41,8 @@ URLS = [
 
 RENAME_MAP = {
     "as_of_date_in_form_yymmdd": "as_of_date_in_form_yyyymmdd",
+    # CFTC escribe esta columna con doble guion bajo
+    "swap__positions_short_all": "swap_positions_short_all",
 }
 
 SKIP_COLS = {
