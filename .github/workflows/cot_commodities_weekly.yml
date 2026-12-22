@@ -26,22 +26,34 @@ jobs:
 
       - name: Download current-year disaggregated COT data
         run: |
-          YEAR=$(date +%Y)
-          URL="https://www.cftc.gov/files/dea/history/fut_disagg_xls_${YEAR}.zip"
-          echo "Downloading $URL"
-          curl -fsSL \
-            -A "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36" \
-            -H "Accept: text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,*/*;q=0.8" \
-            -H "Accept-Language: en-US,en;q=0.9" \
-            -H "Accept-Encoding: gzip, deflate, br" \
-            -H "Sec-Fetch-Dest: document" \
-            -H "Sec-Fetch-Mode: navigate" \
-            -H "Sec-Fetch-Site: same-origin" \
-            -e "https://www.cftc.gov/MarketReports/CommitmentsofTraders/HistoricalCompressed/index.htm" \
-            --retry 3 --retry-delay 5 \
-            "$URL" -o disagg_current.zip
-          mkdir -p xls_commodities
-          unzip -o disagg_current.zip -d xls_commodities
+          YEAR=$(date -u +%Y)
+          MONTH=$(date -u +%m)
+          # En enero faltan las últimas semanas del año anterior y el ZIP nuevo puede no existir aún
+          YEARS="$YEAR"
+          if [ "$MONTH" = "01" ]; then YEARS="$((YEAR - 1)) $YEAR"; fi
+          for Y in $YEARS; do
+            URL="https://www.cftc.gov/files/dea/history/fut_disagg_xls_${Y}.zip"
+            echo "Downloading $URL"
+            if curl -fsSL \
+              -A "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36" \
+              -H "Accept: text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,*/*;q=0.8" \
+              -H "Accept-Language: en-US,en;q=0.9" \
+              -H "Accept-Encoding: gzip, deflate, br" \
+              -H "Sec-Fetch-Dest: document" \
+              -H "Sec-Fetch-Mode: navigate" \
+              -H "Sec-Fetch-Site: same-origin" \
+              -e "https://www.cftc.gov/MarketReports/CommitmentsofTraders/HistoricalCompressed/index.htm" \
+              --retry 3 --retry-delay 5 \
+              "$URL" -o disagg_${Y}.zip; then
+              # Una carpeta por año: los ZIP traen el mismo nombre de archivo
+              mkdir -p xls_commodities/$Y
+              unzip -o disagg_${Y}.zip -d xls_commodities/$Y
+            elif [ "$MONTH" = "01" ] && [ "$Y" = "$YEAR" ]; then
+              echo "::warning::El ZIP de $Y todavia no esta disponible"
+            else
+              exit 1
+            fi
+          done
 
       - name: Wake Supabase (retry up to 5 min)
         run: |
